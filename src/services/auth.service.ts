@@ -40,3 +40,9 @@ export const getCurrentUser = async () => {
   const response = await axiosInstance.get("/auth/me");
   return response.data;
 };
+
+// Logout API
+export const logoutUser = async () => {
+  const response = await axiosInstance.post("/auth/logout");
+  return response.data;
+};

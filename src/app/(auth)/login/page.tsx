@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Wrench } from "lucide-react";
 import { loginUser } from "@/services/auth.service";
+import { useAuth } from "../context/auth-context";
+
 
 export default function LoginPage() {
   const router = useRouter();
+  const { setUser } = useAuth();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -34,6 +37,10 @@ export default function LoginPage() {
         throw new Error("Unable to get user information.");
       }
 
+      // Save logged-in user in Auth Context
+      setUser(user);
+
+      // Redirect based on user role
       if (user.role === "ADMIN") {
         router.push("/dashboard/admin");
       } else if (user.role === "TECHNICIAN") {

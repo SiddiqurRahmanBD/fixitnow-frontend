@@ -46,3 +46,12 @@ export const logoutUser = async () => {
   const response = await axiosInstance.post("/auth/logout");
   return response.data;
 };
+
+// Update Current User Profile API
+export const updateMyProfile = async (payload: {
+  name?: string;
+  email?: string;
+}) => {
+  const response = await axiosInstance.patch("/auth/me", payload);
+  return response.data;
+};

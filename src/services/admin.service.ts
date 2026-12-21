@@ -37,3 +37,51 @@ export const createCategory = async (payload: {
   const response = await axiosInstance.post("/admin/categories", payload);
   return response.data.data;
 };
+
+
+export const getAllAdminServices = async () => {
+  const response = await axiosInstance.get("/admin/services");
+  return response.data.data;
+};
+
+export const createAdminService = async (payload: {
+  name: string;
+  description: string;
+  price: number;
+  categoryId: string;
+  technicianProfileId: string;
+}) => {
+  const response = await axiosInstance.post("/admin/services", payload);
+  return response.data.data;
+};
+
+export const getAllTechniciansForAdmin = async () => {
+  const response = await axiosInstance.get("/technician");
+  return response.data.data;
+};
+
+// Update Admin Service
+export const updateAdminService = async (
+  id: string,
+  payload: {
+    name?: string;
+    description?: string;
+    price?: number;
+    categoryId?: string;
+    technicianProfileId?: string;
+  },
+) => {
+  const response = await axiosInstance.patch(
+    `/admin/services/${id}`,
+    payload,
+  );
+
+  return response.data.data;
+};
+
+// Delete Admin Service
+export const deleteAdminService = async (id: string) => {
+  const response = await axiosInstance.delete(`/admin/services/${id}`);
+
+  return response.data.data;
+};

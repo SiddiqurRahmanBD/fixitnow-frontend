@@ -1,51 +1,82 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
   Clock,
   CheckCircle2,
   XCircle,
-  BriefcaseBusiness,
   ArrowRight,
   ClipboardList,
   UserRound,
   Settings,
 } from "lucide-react";
-
-const stats = [
-  {
-    title: "Total Bookings",
-    value: "0",
-    description: "All assigned bookings",
-    icon: CalendarDays,
-    color: "bg-blue-100 text-blue-600",
-  },
-  {
-    title: "Pending Requests",
-    value: "0",
-    description: "Waiting for your response",
-    icon: Clock,
-    color: "bg-amber-100 text-amber-600",
-  },
-  {
-    title: "Completed Jobs",
-    value: "0",
-    description: "Successfully completed",
-    icon: CheckCircle2,
-    color: "bg-green-100 text-green-600",
-  },
-  {
-    title: "Declined Jobs",
-    value: "0",
-    description: "Declined booking requests",
-    icon: XCircle,
-    color: "bg-red-100 text-red-600",
-  },
-];
+import {
+  getMyBookings,
+  type TechnicianBooking,
+} from "@/services/technician.service";
 
 export default function TechnicianDashboard() {
+  const [bookings, setBookings] = useState<TechnicianBooking[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchBookings = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getMyBookings();
+        setBookings(data);
+      } catch (err: any) {
+        setError(
+          err.response?.data?.message || "Failed to load dashboard data.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBookings();
+  }, []);
+
+  const stats = [
+    {
+      title: "Total Bookings",
+      value: bookings.length,
+      description: "All assigned bookings",
+      icon: CalendarDays,
+      color: "bg-blue-100 text-blue-600",
+    },
+    {
+      title: "Pending Requests",
+      value: bookings.filter((b) => b.status === "REQUESTED").length,
+      description: "Waiting for your response",
+      icon: Clock,
+      color: "bg-amber-100 text-amber-600",
+    },
+    {
+      title: "Completed Jobs",
+      value: bookings.filter((b) => b.status === "COMPLETED").length,
+      description: "Successfully completed",
+      icon: CheckCircle2,
+      color: "bg-green-100 text-green-600",
+    },
+    {
+      title: "Declined Jobs",
+      value: bookings.filter((b) => b.status === "DECLINED").length,
+      description: "Declined booking requests",
+      icon: XCircle,
+      color: "bg-red-100 text-red-600",
+    },
+  ];
+
+  const recentBookings = bookings.slice(0, 5);
+
   return (
     <div className="space-y-8">
-      {/* Welcome Section */}
       <section className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white sm:p-8">
         <p className="text-sm font-medium text-blue-100">
           Technician Dashboard
@@ -69,15 +100,19 @@ export default function TechnicianDashboard() {
         </Link>
       </section>
 
-      {/* Statistics */}
       <section>
         <div className="mb-5">
           <h2 className="text-xl font-bold text-gray-900">Work Overview</h2>
-
           <p className="mt-1 text-sm text-gray-500">
             Track your service activities and performance.
           </p>
         </div>
+
+        {error && (
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+            {error}
+          </div>
+        )}
 
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => {
@@ -95,7 +130,7 @@ export default function TechnicianDashboard() {
                     </p>
 
                     <h3 className="mt-3 text-3xl font-bold text-gray-900">
-                      {stat.value}
+                      {loading ? "..." : stat.value}
                     </h3>
                   </div>
 
@@ -111,7 +146,6 @@ export default function TechnicianDashboard() {
         </div>
       </section>
 
-      {/* Booking Requests */}
       <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
           <div>
@@ -133,23 +167,59 @@ export default function TechnicianDashboard() {
           </Link>
         </div>
 
-        <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
-          <div className="rounded-full bg-blue-50 p-5 text-blue-600">
-            <ClipboardList size={32} />
+        {loading ? (
+          <div className="py-12 text-center text-sm text-gray-500">
+            Loading bookings...
           </div>
+        ) : error ? (
+          <div className="py-12 text-center text-sm text-red-500">
+            Unable to load bookings.
+          </div>
+        ) : recentBookings.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+            <div className="rounded-full bg-blue-50 p-5 text-blue-600">
+              <ClipboardList size={32} />
+            </div>
 
-          <h3 className="mt-4 text-lg font-semibold text-gray-900">
-            No Booking Requests
-          </h3>
+            <h3 className="mt-4 text-lg font-semibold text-gray-900">
+              No Booking Requests
+            </h3>
 
-          <p className="mt-2 max-w-sm text-sm text-gray-500">
-            You do not have any booking requests yet. New customer requests will
-            appear here.
-          </p>
-        </div>
+            <p className="mt-2 max-w-sm text-sm text-gray-500">
+              You do not have any booking requests yet. New customer requests
+              will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y">
+            {recentBookings.map((booking) => (
+              <div
+                key={booking.id}
+                className="flex flex-wrap items-center justify-between gap-4 p-5"
+              >
+                <div>
+                  <h3 className="font-semibold text-gray-900">
+                    {booking.service?.name || "Service"}
+                  </h3>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Customer: {booking.customer?.name || "Unknown"}
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-400">
+                    {new Date(booking.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                  {booking.status.replaceAll("_", " ")}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Quick Actions */}
       <section>
         <h2 className="mb-5 text-xl font-bold text-gray-900">Quick Actions</h2>
 

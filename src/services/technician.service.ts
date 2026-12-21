@@ -31,3 +31,57 @@ export const getMyBookings = async (): Promise<TechnicianBooking[]> => {
 
   return response.data.data;
 };
+
+export interface TechnicianProfilePayload {
+  bio?: string;
+  skills?: string[];
+  experience?: string;
+  pricing?: number;
+}
+
+export const updateMyTechnicianProfile = async (
+  payload: TechnicianProfilePayload,
+) => {
+  const response = await axiosInstance.put("/technician/profile", payload);
+
+  return response.data;
+};
+
+export const getMyTechnicianProfile = async () => {
+  const response = await axiosInstance.get("/technician/profile");
+
+  return response.data.data;
+};
+
+export interface TechnicianService {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  categoryId: string;
+  technicianProfileId: string;
+  createdAt: string;
+  updatedAt: string;
+  category: {
+    id: string;
+    name: string;
+    description?: string;
+  };
+}
+
+export const getMyServices = async (): Promise<TechnicianService[]> => {
+  const response = await axiosInstance.get("/technician/services");
+  return response.data.data;
+};
+
+export const updateMyBookingStatus = async (
+  bookingId: string,
+  status: BookingStatus,
+) => {
+  const response = await axiosInstance.patch(
+    `/technician/bookings/${bookingId}`,
+    { status },
+  );
+
+  return response.data;
+};

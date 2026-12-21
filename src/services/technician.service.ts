@@ -85,3 +85,35 @@ export const updateMyBookingStatus = async (
 
   return response.data;
 };
+
+export interface TechnicianAvailability {
+  id: string;
+  slot: string;
+  isAvailable: boolean;
+  startTime: string;
+  endTime: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const getMyAvailability = async (): Promise<
+  TechnicianAvailability[]
+> => {
+  const response = await axiosInstance.get("/technician/profile");
+
+  return response.data.data.availabilities;
+};
+
+export const updateMyAvailability = async (
+  availabilities: {
+    slot: string;
+    startTime: string;
+    endTime: string;
+  }[],
+) => {
+  const response = await axiosInstance.put("/technician/availability", {
+    availabilities,
+  });
+
+  return response.data;
+};

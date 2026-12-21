@@ -25,3 +25,15 @@ export const getAllBookings = async () => {
   return response.data.data;
 };
 
+export const getAllCategories = async () => {
+  const response = await axiosInstance.get("/admin/categories");
+  return response.data.data;
+};
+
+export const createCategory = async (payload: {
+  name: string;
+  description?: string;
+}) => {
+  const response = await axiosInstance.post("/admin/categories", payload);
+  return response.data.data;
+};

@@ -33,8 +33,16 @@ export interface CustomerBooking {
   };
 }
 
+// Get all customer bookings
 export const getMyCustomerBookings = async (): Promise<CustomerBooking[]> => {
   const response = await axiosInstance.get("/bookings");
 
   return response.data.data;
+};
+
+// Cancel a booking
+export const cancelCustomerBooking = async (bookingId: string) => {
+  const response = await axiosInstance.patch(`/bookings/${bookingId}/cancel`);
+
+  return response.data;
 };

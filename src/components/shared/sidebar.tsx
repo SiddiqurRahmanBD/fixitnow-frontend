@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/app/(auth)/context/auth-context";
 
-
 interface SidebarProps {
   onClose?: () => void;
 }
@@ -47,6 +46,11 @@ const menuItems = {
       label: "My Profile",
       href: "/dashboard/customer/profile",
       icon: UserRound,
+    },
+    {
+      label: "Settings",
+      href: "/dashboard/customer/settings",
+      icon: Settings,
     },
   ],
 

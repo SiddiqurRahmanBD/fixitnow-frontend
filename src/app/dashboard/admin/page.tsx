@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -11,37 +14,14 @@ import {
   Settings,
   Activity,
 } from "lucide-react";
+import { getAdminDashboardStats } from "@/services/admin.service";
 
-const stats = [
-  {
-    title: "Total Users",
-    value: "0",
-    description: "Registered platform users",
-    icon: Users,
-    color: "bg-blue-100 text-blue-600",
-  },
-  {
-    title: "Total Technicians",
-    value: "0",
-    description: "Registered professionals",
-    icon: UserCog,
-    color: "bg-purple-100 text-purple-600",
-  },
-  {
-    title: "Total Bookings",
-    value: "0",
-    description: "All service bookings",
-    icon: CalendarDays,
-    color: "bg-amber-100 text-amber-600",
-  },
-  {
-    title: "Total Services",
-    value: "0",
-    description: "Available platform services",
-    icon: Wrench,
-    color: "bg-green-100 text-green-600",
-  },
-];
+interface AdminStats {
+  totalUsers: number;
+  totalTechnicians: number;
+  totalBookings: number;
+  totalServices: number;
+}
 
 const managementItems = [
   {
@@ -75,6 +55,67 @@ const managementItems = [
 ];
 
 export default function AdminDashboard() {
+  const [stats, setStats] = useState<AdminStats>({
+    totalUsers: 0,
+    totalTechnicians: 0,
+    totalBookings: 0,
+    totalServices: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getAdminDashboardStats();
+
+        setStats(data);
+      } catch (err) {
+        console.error("Failed to fetch admin statistics:", err);
+        setError("Unable to load dashboard statistics.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
+
+  const statItems = [
+    {
+      title: "Total Users",
+      value: stats.totalUsers,
+      description: "Registered platform users",
+      icon: Users,
+      color: "bg-blue-100 text-blue-600",
+    },
+    {
+      title: "Total Technicians",
+      value: stats.totalTechnicians,
+      description: "Registered professionals",
+      icon: UserCog,
+      color: "bg-purple-100 text-purple-600",
+    },
+    {
+      title: "Total Bookings",
+      value: stats.totalBookings,
+      description: "All service bookings",
+      icon: CalendarDays,
+      color: "bg-amber-100 text-amber-600",
+    },
+    {
+      title: "Total Services",
+      value: stats.totalServices,
+      description: "Available platform services",
+      icon: Wrench,
+      color: "bg-green-100 text-green-600",
+    },
+  ];
+
   return (
     <div className="space-y-8">
       {/* Welcome Section */}
@@ -111,8 +152,14 @@ export default function AdminDashboard() {
           </p>
         </div>
 
+        {error && (
+          <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+            {error}
+          </p>
+        )}
+
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => {
+          {statItems.map((stat) => {
             const Icon = stat.icon;
 
             return (
@@ -127,7 +174,7 @@ export default function AdminDashboard() {
                     </p>
 
                     <h3 className="mt-3 text-3xl font-bold text-gray-900">
-                      {stat.value}
+                      {loading ? "..." : stat.value}
                     </h3>
                   </div>
 

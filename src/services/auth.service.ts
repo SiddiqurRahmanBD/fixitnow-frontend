@@ -55,3 +55,16 @@ export const updateMyProfile = async (payload: {
   const response = await axiosInstance.patch("/auth/me", payload);
   return response.data;
 };
+
+// Change Password API
+export const changeMyPassword = async (payload: {
+  currentPassword: string;
+  newPassword: string;
+}) => {
+  const response = await axiosInstance.patch(
+    "/auth/change-password",
+    payload,
+  );
+
+  return response.data;
+};

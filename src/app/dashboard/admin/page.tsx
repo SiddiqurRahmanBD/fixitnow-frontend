@@ -1,77 +1,222 @@
+import Link from "next/link";
+import {
+  Users,
+  UserCog,
+  CalendarDays,
+  Wrench,
+  ArrowRight,
+  UserRound,
+  FolderOpen,
+  ClipboardList,
+  Settings,
+  Activity,
+} from "lucide-react";
+
+const stats = [
+  {
+    title: "Total Users",
+    value: "0",
+    description: "Registered platform users",
+    icon: Users,
+    color: "bg-blue-100 text-blue-600",
+  },
+  {
+    title: "Total Technicians",
+    value: "0",
+    description: "Registered professionals",
+    icon: UserCog,
+    color: "bg-purple-100 text-purple-600",
+  },
+  {
+    title: "Total Bookings",
+    value: "0",
+    description: "All service bookings",
+    icon: CalendarDays,
+    color: "bg-amber-100 text-amber-600",
+  },
+  {
+    title: "Total Services",
+    value: "0",
+    description: "Available platform services",
+    icon: Wrench,
+    color: "bg-green-100 text-green-600",
+  },
+];
+
+const managementItems = [
+  {
+    title: "User Management",
+    description: "Manage customers, technicians, and user accounts.",
+    href: "/dashboard/admin/users",
+    icon: Users,
+    color: "bg-blue-100 text-blue-600",
+  },
+  {
+    title: "Booking Management",
+    description: "Monitor and manage all service bookings.",
+    href: "/dashboard/admin/bookings",
+    icon: CalendarDays,
+    color: "bg-amber-100 text-amber-600",
+  },
+  {
+    title: "Service Management",
+    description: "Create and manage available home services.",
+    href: "/dashboard/admin/services",
+    icon: Wrench,
+    color: "bg-green-100 text-green-600",
+  },
+  {
+    title: "Category Management",
+    description: "Organize and manage service categories.",
+    href: "/dashboard/admin/categories",
+    icon: FolderOpen,
+    color: "bg-purple-100 text-purple-600",
+  },
+];
+
 export default function AdminDashboard() {
   return (
-    <main className="min-h-screen bg-gray-50 p-6">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+    <div className="space-y-8">
+      {/* Welcome Section */}
+      <section className="rounded-2xl bg-gradient-to-r from-slate-800 to-blue-900 p-6 text-white sm:p-8">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-blue-200">
+              Administration Panel
+            </p>
 
-          <p className="mt-2 text-gray-600">
-            Welcome to FixItNow Admin Panel. Manage your platform from here.
+            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
+              Welcome to FixItNow Admin!
+            </h1>
+
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+              Monitor your platform, manage users, oversee bookings, and keep
+              everything running smoothly.
+            </p>
+          </div>
+
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10">
+            <Activity size={34} />
+          </div>
+        </div>
+      </section>
+
+      {/* Statistics */}
+      <section>
+        <div className="mb-5">
+          <h2 className="text-xl font-bold text-gray-900">Platform Overview</h2>
+
+          <p className="mt-1 text-sm text-gray-500">
+            An overview of your platform activities.
           </p>
         </div>
 
-        {/* Statistics Cards */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Total Users</p>
-            <h2 className="mt-2 text-3xl font-bold text-gray-900">0</h2>
-          </div>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Total Technicians</p>
-            <h2 className="mt-2 text-3xl font-bold text-gray-900">0</h2>
-          </div>
+            return (
+              <div
+                key={stat.title}
+                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">
+                      {stat.title}
+                    </p>
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Total Bookings</p>
-            <h2 className="mt-2 text-3xl font-bold text-gray-900">0</h2>
-          </div>
+                    <h3 className="mt-3 text-3xl font-bold text-gray-900">
+                      {stat.value}
+                    </h3>
+                  </div>
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <p className="text-sm text-gray-500">Total Services</p>
-            <h2 className="mt-2 text-3xl font-bold text-gray-900">0</h2>
-          </div>
+                  <div className={`rounded-xl p-3 ${stat.color}`}>
+                    <Icon size={24} />
+                  </div>
+                </div>
+
+                <p className="mt-3 text-xs text-gray-500">{stat.description}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Management */}
+      <section>
+        <div className="mb-5">
+          <h2 className="text-xl font-bold text-gray-900">
+            Platform Management
+          </h2>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Manage different areas of your platform.
+          </p>
         </div>
 
-        {/* Management Sections */}
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">
-              User Management
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Manage customers, technicians, and user accounts.
-            </p>
-          </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          {managementItems.map((item) => {
+            const Icon = item.icon;
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Booking Management
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Monitor and manage all service bookings.
-            </p>
-          </div>
+            return (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="group flex items-start gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-md"
+              >
+                <div className={`rounded-xl p-3 ${item.color}`}>
+                  <Icon size={25} />
+                </div>
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Service Management
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Manage available home services.
-            </p>
-          </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-gray-900">{item.title}</h3>
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Category Management
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Create, update, and manage service categories.
-            </p>
-          </div>
+                  <p className="mt-2 text-sm leading-6 text-gray-500">
+                    {item.description}
+                  </p>
+                </div>
+
+                <ArrowRight
+                  size={20}
+                  className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600"
+                />
+              </Link>
+            );
+          })}
         </div>
-      </div>
-    </main>
+      </section>
+
+      {/* Quick Actions */}
+      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-bold text-gray-900">Quick Actions</h2>
+
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            href="/dashboard/admin/users"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            <UserRound size={18} />
+            Manage Users
+          </Link>
+
+          <Link
+            href="/dashboard/admin/bookings"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            <ClipboardList size={18} />
+            View Bookings
+          </Link>
+
+          <Link
+            href="/dashboard/admin/settings"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            <Settings size={18} />
+            Settings
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }

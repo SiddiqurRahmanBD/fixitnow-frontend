@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   getMyCustomerBookings,
@@ -19,6 +20,7 @@ import {
   ClipboardList,
   CheckCircle2,
   AlertCircle,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -117,12 +119,15 @@ export default function CustomerBookingsPage() {
   });
 
   const totalBookings = bookings.length;
+
   const pendingBookings = bookings.filter(
     (booking) => booking.status === "REQUESTED",
   ).length;
+
   const activeBookings = bookings.filter((booking) =>
     ["ACCEPTED", "PAID", "IN_PROGRESS"].includes(booking.status),
   ).length;
+
   const completedBookings = bookings.filter(
     (booking) => booking.status === "COMPLETED",
   ).length;
@@ -140,6 +145,7 @@ export default function CustomerBookingsPage() {
             <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
               My Bookings
             </h1>
+
             <p className="mt-2 text-sm text-gray-500">
               Manage and track all your service bookings.
             </p>
@@ -193,6 +199,7 @@ export default function CustomerBookingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-500">{item.title}</p>
+
                     <h2 className="mt-2 text-3xl font-bold text-gray-900">
                       {item.value}
                     </h2>
@@ -214,6 +221,7 @@ export default function CustomerBookingsPage() {
               <h2 className="text-lg font-semibold text-gray-900">
                 All Bookings
               </h2>
+
               <p className="mt-1 text-sm text-gray-500">
                 View and manage your service requests.
               </p>
@@ -257,6 +265,7 @@ export default function CustomerBookingsPage() {
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <Loader2 className="animate-spin text-blue-600" size={35} />
+
               <p className="mt-3 text-sm text-gray-500">
                 Loading your bookings...
               </p>
@@ -302,7 +311,7 @@ export default function CustomerBookingsPage() {
                       <th className="px-6 py-4">Date & Time</th>
                       <th className="px-6 py-4">Price</th>
                       <th className="px-6 py-4">Status</th>
-                      <th className="px-6 py-4">Action</th>
+                      <th className="px-6 py-4">Actions</th>
                     </tr>
                   </thead>
 
@@ -313,6 +322,7 @@ export default function CustomerBookingsPage() {
                           <p className="font-medium text-gray-900">
                             {booking.service.name}
                           </p>
+
                           <p className="mt-1 text-xs text-gray-500">
                             {booking.id.slice(0, 8)}
                           </p>
@@ -330,6 +340,7 @@ export default function CustomerBookingsPage() {
                             <CalendarDays size={15} className="text-gray-400" />
                             {formatDate(booking.bookingDate)}
                           </p>
+
                           <p className="mt-1 flex items-center gap-2 text-xs text-gray-500">
                             <Clock size={14} />
                             {booking.timeSlot}
@@ -349,19 +360,25 @@ export default function CustomerBookingsPage() {
                         </td>
 
                         <td className="px-6 py-4">
-                          {canCancel(booking.status) ? (
-                            <button
-                              onClick={() => setSelectedBooking(booking)}
-                              className="flex items-center gap-1.5 text-sm font-medium text-red-600 transition hover:text-red-800"
+                          <div className="flex items-center gap-3">
+                            <Link
+                              href={`/dashboard/customer/bookings/${booking.id}`}
+                              className="flex items-center gap-1.5 text-sm font-medium text-blue-600 transition hover:text-blue-800"
                             >
-                              <XCircle size={16} />
-                              Cancel
-                            </button>
-                          ) : (
-                            <span className="text-xs text-gray-400">
-                              No action
-                            </span>
-                          )}
+                              <Eye size={16} />
+                              Details
+                            </Link>
+
+                            {canCancel(booking.status) && (
+                              <button
+                                onClick={() => setSelectedBooking(booking)}
+                                className="flex items-center gap-1.5 text-sm font-medium text-red-600 transition hover:text-red-800"
+                              >
+                                <XCircle size={16} />
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -381,6 +398,7 @@ export default function CustomerBookingsPage() {
                         <h3 className="font-semibold text-gray-900">
                           {booking.service.name}
                         </h3>
+
                         <p className="mt-1 text-xs text-gray-400">
                           #{booking.id.slice(0, 8)}
                         </p>
@@ -414,15 +432,25 @@ export default function CustomerBookingsPage() {
                       </p>
                     </div>
 
-                    {canCancel(booking.status) && (
-                      <button
-                        onClick={() => setSelectedBooking(booking)}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                    <div className="mt-4 flex flex-col gap-2">
+                      <Link
+                        href={`/dashboard/customer/bookings/${booking.id}`}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
                       >
-                        <XCircle size={16} />
-                        Cancel Booking
-                      </button>
-                    )}
+                        <Eye size={16} />
+                        View Booking Details
+                      </Link>
+
+                      {canCancel(booking.status) && (
+                        <button
+                          onClick={() => setSelectedBooking(booking)}
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                        >
+                          <XCircle size={16} />
+                          Cancel Booking
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

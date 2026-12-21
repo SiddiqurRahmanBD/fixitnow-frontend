@@ -40,6 +40,15 @@ export const getMyCustomerBookings = async (): Promise<CustomerBooking[]> => {
   return response.data.data;
 };
 
+// Get single booking details
+export const getCustomerBookingDetails = async (
+  bookingId: string,
+): Promise<CustomerBooking> => {
+  const response = await axiosInstance.get(`/bookings/${bookingId}`);
+
+  return response.data.data;
+};
+
 // Cancel a booking
 export const cancelCustomerBooking = async (bookingId: string) => {
   const response = await axiosInstance.patch(`/bookings/${bookingId}/cancel`);

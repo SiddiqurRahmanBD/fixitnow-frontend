@@ -19,3 +19,9 @@ export const updateUserStatus = async (
 
   return response.data.data;
 };
+
+export const getAllBookings = async () => {
+  const response = await axiosInstance.get("/admin/bookings");
+  return response.data.data;
+};
+

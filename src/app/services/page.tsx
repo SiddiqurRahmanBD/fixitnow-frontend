@@ -1,5 +1,5 @@
 "use client";
-
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -414,14 +414,12 @@ export default function ServicesPage() {
                           </div>
                         </div>
 
-                        {/* Book Now */}
-                        <button
-                          disabled
-                          title="Booking details will be added in the next step"
-                          className="mt-5 w-full cursor-not-allowed rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white opacity-70"
+                        <Link
+                          href={`/services/${service.id}`}
+                          className="block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
                         >
-                          Book Now (Coming Next)
-                        </button>
+                          View Details
+                        </Link>
                       </div>
                     </div>
                   ))}

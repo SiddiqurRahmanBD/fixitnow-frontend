@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
+
 import {
   getCustomerBookingDetails,
   cancelCustomerBooking,
   type CustomerBooking,
   type CustomerBookingStatus,
 } from "@/services/customer.service";
+
+import { createCheckoutSession } from "@/services/payment.service";
+
 import {
   ArrowLeft,
   CalendarDays,
@@ -23,6 +27,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+
 import { toast } from "sonner";
 
 const statusStyles: Record<CustomerBookingStatus, string> = {
@@ -54,20 +59,21 @@ const formatDate = (date: string) =>
 
 export default function CustomerBookingDetailsPage() {
   const params = useParams();
-  const router = useRouter();
-
   const bookingId = params.id as string;
 
   const [booking, setBooking] = useState<CustomerBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Fetch booking details
   const fetchBookingDetails = useCallback(async () => {
     try {
       setLoading(true);
 
       const data = await getCustomerBookingDetails(bookingId);
+
       setBooking(data);
     } catch (error: any) {
       toast.error(
@@ -82,10 +88,12 @@ export default function CustomerBookingDetailsPage() {
     fetchBookingDetails();
   }, [fetchBookingDetails]);
 
+  // Cancel permission
   const canCancel = booking
     ? ["REQUESTED", "ACCEPTED", "PAID"].includes(booking.status)
     : false;
 
+  // Cancel booking
   const handleCancelBooking = async () => {
     if (!booking) return;
 
@@ -106,11 +114,37 @@ export default function CustomerBookingDetailsPage() {
     }
   };
 
+  // Stripe payment
+  const handlePayment = async () => {
+    if (!booking || booking.status !== "ACCEPTED") return;
+
+    try {
+      setPaying(true);
+
+      const checkoutUrl = await createCheckoutSession(booking.id);
+
+      if (!checkoutUrl) {
+        throw new Error("Stripe checkout URL not found!");
+      }
+
+      // Redirect customer to Stripe Checkout
+      window.location.href = checkoutUrl;
+    } catch (error: any) {
+      toast.error(
+        error.response?.data?.message || error.message || "Payment failed!",
+      );
+
+      setPaying(false);
+    }
+  };
+
+  // Loading state
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-blue-600" size={36} />
+
           <p className="mt-3 text-sm text-gray-500">
             Loading booking details...
           </p>
@@ -119,6 +153,7 @@ export default function CustomerBookingDetailsPage() {
     );
   }
 
+  // Not found state
   if (!booking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50 p-5">
@@ -203,7 +238,7 @@ export default function CustomerBookingDetailsPage() {
               <p className="text-sm text-gray-500">Service Price</p>
 
               <p className="mt-1 text-2xl font-bold text-blue-600">
-                ৳{booking.service.price}
+                ${booking.service.price}
               </p>
             </div>
           </div>
@@ -287,6 +322,7 @@ export default function CustomerBookingDetailsPage() {
           <div className="space-y-4">
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-gray-500">Booking ID</span>
+
               <span className="break-all text-right font-medium text-gray-800">
                 {booking.id}
               </span>
@@ -294,6 +330,7 @@ export default function CustomerBookingDetailsPage() {
 
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Created At</span>
+
               <span className="font-medium text-gray-800">
                 {formatDate(booking.createdAt)}
               </span>
@@ -301,6 +338,7 @@ export default function CustomerBookingDetailsPage() {
 
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Booking Status</span>
+
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[booking.status]}`}
               >
@@ -315,7 +353,7 @@ export default function CustomerBookingDetailsPage() {
               </span>
 
               <span className="text-xl font-bold text-blue-600">
-                ৳{booking.service.price}
+                ${booking.service.price}
               </span>
             </div>
           </div>
@@ -324,26 +362,60 @@ export default function CustomerBookingDetailsPage() {
         {/* Actions */}
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
           <div>
-            <h3 className="font-semibold text-gray-900">
-              Need to manage this booking?
-            </h3>
+            <h3 className="font-semibold text-gray-900">Manage Your Booking</h3>
 
             <p className="mt-1 text-sm text-gray-500">
-              {canCancel
-                ? "You can cancel this booking if you no longer need the service."
-                : "No further actions are available for this booking."}
+              {booking.status === "ACCEPTED"
+                ? "Your booking has been accepted. Complete your payment to proceed."
+                : booking.status === "PAID"
+                  ? "Your payment has been completed successfully."
+                  : canCancel
+                    ? "You can cancel this booking if you no longer need the service."
+                    : "No further actions are available for this booking."}
             </p>
           </div>
 
-          {canCancel && (
-            <button
-              onClick={() => setShowConfirm(true)}
-              className="flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
-            >
-              <XCircle size={17} />
-              Cancel Booking
-            </button>
-          )}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {/* Pay Now */}
+            {booking.status === "ACCEPTED" && (
+              <button
+                onClick={handlePayment}
+                disabled={paying}
+                className="flex items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {paying ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Processing Payment...
+                  </>
+                ) : (
+                  <>
+                    <CreditCard size={17} />
+                    Pay Now - ${booking.service.price}
+                  </>
+                )}
+              </button>
+            )}
+
+            {/* Payment Completed */}
+            {booking.status === "PAID" && (
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-green-50 px-5 py-3 text-sm font-semibold text-green-700">
+                <CheckCircle2 size={18} />
+                Payment Completed
+              </div>
+            )}
+
+            {/* Cancel Booking */}
+            {canCancel && (
+              <button
+                onClick={() => setShowConfirm(true)}
+                className="flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
+              >
+                <XCircle size={17} />
+                Cancel Booking
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Cancel Confirmation Modal */}

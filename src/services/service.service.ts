@@ -6,6 +6,14 @@ export interface ServiceCategory {
   description?: string;
 }
 
+export interface ServiceAvailability {
+  id: string;
+  slot: string;
+  startTime: string;
+  endTime: string;
+  isAvailable: boolean;
+}
+
 export interface ServiceTechnician {
   id: string;
   bio?: string | null;
@@ -13,12 +21,15 @@ export interface ServiceTechnician {
   experience: string;
   pricing: number;
   location?: string | null;
+
   user: {
     id: string;
     name: string;
     email: string;
     address?: string | null;
   };
+
+  availabilities?: ServiceAvailability[];
 }
 
 export interface Service {
@@ -28,8 +39,10 @@ export interface Service {
   price: number;
   categoryId: string;
   technicianProfileId: string;
+
   category: ServiceCategory;
   technicianProfile: ServiceTechnician;
+
   averageRating: number;
   createdAt?: string;
   updatedAt?: string;

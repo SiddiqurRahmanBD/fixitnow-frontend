@@ -55,3 +55,16 @@ export const cancelCustomerBooking = async (bookingId: string) => {
 
   return response.data;
 };
+
+export interface CreateBookingPayload {
+  technicianProfileId: string;
+  serviceId: string;
+  bookingDate: string;
+  timeSlot: string;
+}
+
+export const createCustomerBooking = async (payload: CreateBookingPayload) => {
+  const response = await axiosInstance.post("/bookings", payload);
+
+  return response.data;
+};

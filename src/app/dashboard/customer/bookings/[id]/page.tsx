@@ -3,15 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-
 import {
   getCustomerBookingDetails,
   cancelCustomerBooking,
   type CustomerBooking,
   type CustomerBookingStatus,
 } from "@/services/customer.service";
-
 import { createCheckoutSession } from "@/services/payment.service";
+import { createReview, type Review } from "@/services/review.service";
 
 import {
   ArrowLeft,
@@ -26,9 +25,15 @@ import {
   XCircle,
   AlertCircle,
   CheckCircle2,
+  Star,
+  MessageSquare,
 } from "lucide-react";
 
 import { toast } from "sonner";
+
+type BookingWithReview = CustomerBooking & {
+  review?: Review | null;
+};
 
 const statusStyles: Record<CustomerBookingStatus, string> = {
   REQUESTED: "bg-yellow-100 text-yellow-700",
@@ -61,20 +66,25 @@ export default function CustomerBookingDetailsPage() {
   const params = useParams();
   const bookingId = params.id as string;
 
-  const [booking, setBooking] = useState<CustomerBooking | null>(null);
+  const [booking, setBooking] = useState<BookingWithReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [paying, setPaying] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  // Fetch booking details
+  // Review states
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [hoverRating, setHoverRating] = useState(0);
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   const fetchBookingDetails = useCallback(async () => {
     try {
       setLoading(true);
 
       const data = await getCustomerBookingDetails(bookingId);
 
-      setBooking(data);
+      setBooking(data as BookingWithReview);
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || "Failed to load booking details!",
@@ -88,7 +98,6 @@ export default function CustomerBookingDetailsPage() {
     fetchBookingDetails();
   }, [fetchBookingDetails]);
 
-  // Cancel permission
   const canCancel = booking
     ? ["REQUESTED", "ACCEPTED", "PAID"].includes(booking.status)
     : false;
@@ -103,7 +112,6 @@ export default function CustomerBookingDetailsPage() {
       await cancelCustomerBooking(booking.id);
 
       toast.success("Booking cancelled successfully!");
-
       setShowConfirm(false);
 
       await fetchBookingDetails();
@@ -127,7 +135,6 @@ export default function CustomerBookingDetailsPage() {
         throw new Error("Stripe checkout URL not found!");
       }
 
-      // Redirect customer to Stripe Checkout
       window.location.href = checkoutUrl;
     } catch (error: any) {
       toast.error(
@@ -138,13 +145,47 @@ export default function CustomerBookingDetailsPage() {
     }
   };
 
-  // Loading state
+  // Submit review
+  const handleSubmitReview = async () => {
+    if (!booking) return;
+
+    if (rating < 1 || rating > 5) {
+      toast.error("Please select a star rating!");
+      return;
+    }
+
+    if (!comment.trim()) {
+      toast.error("Please write your review!");
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+
+      await createReview({
+        bookingId: booking.id,
+        rating,
+        comment: comment.trim(),
+      });
+
+      toast.success("Review submitted successfully!");
+
+      setRating(0);
+      setComment("");
+
+      await fetchBookingDetails();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to submit review!");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-blue-600" size={36} />
-
           <p className="mt-3 text-sm text-gray-500">
             Loading booking details...
           </p>
@@ -153,7 +194,6 @@ export default function CustomerBookingDetailsPage() {
     );
   }
 
-  // Not found state
   if (!booking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50 p-5">
@@ -358,6 +398,134 @@ export default function CustomerBookingDetailsPage() {
             </div>
           </div>
         </div>
+
+        {/* Customer Review */}
+        {booking.status === "COMPLETED" && (
+          <div className="mb-6 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="rounded-lg bg-yellow-100 p-3 text-yellow-600">
+                <MessageSquare size={22} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Your Review
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Share your experience with this service.
+                </p>
+              </div>
+            </div>
+
+            {booking.review ? (
+              <div className="rounded-lg border border-green-100 bg-green-50 p-5">
+                <div className="mb-3 flex items-center gap-1">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <Star
+                      key={index}
+                      size={21}
+                      className={
+                        index < booking.review!.rating
+                          ? "fill-yellow-400 text-yellow-400"
+                          : "text-gray-300"
+                      }
+                    />
+                  ))}
+
+                  <span className="ml-2 text-sm font-semibold text-gray-700">
+                    {booking.review.rating}/5
+                  </span>
+                </div>
+
+                <p className="text-sm leading-6 text-gray-700">
+                  {booking.review.comment}
+                </p>
+
+                <div className="mt-4 flex items-center gap-2 text-sm font-medium text-green-700">
+                  <CheckCircle2 size={17} />
+                  You have already reviewed this booking.
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="mb-3 block text-sm font-medium text-gray-700">
+                  Your Rating
+                </label>
+
+                <div className="mb-5 flex items-center gap-2">
+                  {Array.from({ length: 5 }).map((_, index) => {
+                    const starValue = index + 1;
+
+                    return (
+                      <button
+                        key={starValue}
+                        type="button"
+                        onClick={() => setRating(starValue)}
+                        onMouseEnter={() => setHoverRating(starValue)}
+                        onMouseLeave={() => setHoverRating(0)}
+                        aria-label={`Rate ${starValue} stars`}
+                        className="transition hover:scale-110"
+                      >
+                        <Star
+                          size={32}
+                          className={
+                            starValue <= (hoverRating || rating)
+                              ? "fill-yellow-400 text-yellow-400"
+                              : "text-gray-300"
+                          }
+                        />
+                      </button>
+                    );
+                  })}
+
+                  <span className="ml-2 text-sm text-gray-500">
+                    {rating > 0 ? `${rating}/5` : "Select rating"}
+                  </span>
+                </div>
+
+                <label
+                  htmlFor="reviewComment"
+                  className="mb-2 block text-sm font-medium text-gray-700"
+                >
+                  Write Your Review
+                </label>
+
+                <textarea
+                  id="reviewComment"
+                  rows={4}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Tell us about your experience..."
+                  maxLength={1000}
+                  className="w-full resize-none rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+
+                <div className="mt-2 flex justify-between text-xs text-gray-400">
+                  <span>Share your honest experience.</span>
+                  <span>{comment.length}/1000</span>
+                </div>
+
+                <button
+                  onClick={handleSubmitReview}
+                  disabled={submittingReview || rating === 0 || !comment.trim()}
+                  className="mt-5 flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {submittingReview ? (
+                    <>
+                      <Loader2 size={17} className="animate-spin" />
+                      Submitting Review...
+                    </>
+                  ) : (
+                    <>
+                      <Star size={17} />
+                      Submit Review
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center">

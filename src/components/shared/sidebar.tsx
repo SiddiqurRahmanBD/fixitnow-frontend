@@ -71,6 +71,11 @@ const menuItems = {
       icon: Wrench,
     },
     {
+      label: "My Reviews",
+      href: "/dashboard/technician/reviews",
+      icon: Star,
+    },
+    {
       label: "Availability",
       href: "/dashboard/technician/availability",
       icon: ClipboardList,
@@ -102,6 +107,11 @@ const menuItems = {
       label: "Services",
       href: "/dashboard/admin/services",
       icon: Wrench,
+    },
+    {
+      label: "Reviews",
+      href: "/dashboard/admin/reviews",
+      icon: Star,
     },
     {
       label: "Categories",

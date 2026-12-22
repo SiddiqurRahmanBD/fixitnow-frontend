@@ -123,37 +123,49 @@ export default function ServicesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Hero Section */}
-      <section className="bg-blue-600 px-4 py-14 text-white md:py-20">
-        <div className="mx-auto max-w-7xl text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-blue-500 px-4 py-2 text-sm">
-            <Wrench size={16} />
+      <section className="relative isolate overflow-hidden bg-gradient-to-br from-blue-950 via-blue-800 to-indigo-900 px-4 py-16 text-white md:py-24">
+        {/* Background Effects */}
+        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-indigo-400/20 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl text-center">
+          {/* Badge */}
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-medium text-blue-100 shadow-lg backdrop-blur-md">
+            <Wrench size={16} className="text-cyan-300" />
             Professional Home Services
           </div>
 
-          <h1 className="text-3xl font-bold md:text-5xl">
-            Find the Right Service for Your Home
+          {/* Heading */}
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
+            Find the Right Service
+            <span className="mt-2 block bg-gradient-to-r from-cyan-300 to-blue-200 bg-clip-text text-transparent">
+              for Your Home
+            </span>
           </h1>
 
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-blue-100 md:text-base">
+          {/* Description */}
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-blue-100 md:text-base">
             Discover trusted professionals and book reliable home services with
             FixItNow.
           </p>
 
-          <div className="mx-auto mt-8 flex max-w-2xl items-center rounded-xl bg-white p-2 shadow-lg">
-            <Search className="ml-2 shrink-0 text-gray-400" size={22} />
+          {/* Search Bar */}
+          <div className="mx-auto mt-9 flex max-w-2xl items-center rounded-2xl border border-white/30 bg-white p-2 shadow-2xl shadow-blue-950/30 transition-all duration-300 focus-within:ring-4 focus-within:ring-cyan-300/20">
+            <Search className="ml-3 shrink-0 text-blue-600" size={22} />
 
             <input
               type="text"
               placeholder="Search services..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-3 py-3 text-sm text-gray-800 outline-none"
+              className="w-full bg-transparent px-3 py-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 md:text-base"
             />
 
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="mr-2 text-gray-400 hover:text-gray-700"
+                className="mr-2 rounded-full p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                aria-label="Clear search"
               >
                 <X size={18} />
               </button>
@@ -161,7 +173,6 @@ export default function ServicesPage() {
           </div>
         </div>
       </section>
-
       {/* Main Content */}
       <section className="mx-auto max-w-7xl px-4 py-10">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">

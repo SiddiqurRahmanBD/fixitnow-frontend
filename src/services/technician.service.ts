@@ -117,3 +117,80 @@ export const updateMyAvailability = async (
 
   return response.data;
 };
+
+// ==========================================
+// Public Technician List & Details
+// ==========================================
+
+export interface PublicTechnicianService {
+  id: string;
+  name: string;
+  description?: string;
+  price: number;
+  category?: {
+    id: string;
+    name: string;
+  };
+}
+
+export interface PublicTechnician {
+  id: string;
+  userId: string;
+  skills: string[];
+  experience: string;
+  pricing: number;
+  location: string | null;
+  averageRating: number;
+
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+
+  services: PublicTechnicianService[];
+
+  bookings?: {
+    id: string;
+    review?: {
+      rating: number;
+    } | null;
+  }[];
+
+  availabilities?: {
+    id: string;
+    slot: string;
+    isAvailable: boolean;
+    startTime: string;
+    endTime: string;
+  }[];
+}
+
+export interface TechnicianFilters {
+  searchTerm?: string;
+  categoryId?: string;
+  location?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  rating?: number;
+}
+
+// Get all technicians
+export const getAllTechnicians = async (
+  filters?: TechnicianFilters,
+): Promise<PublicTechnician[]> => {
+  const response = await axiosInstance.get("/technician", {
+    params: filters,
+  });
+
+  return response.data.data;
+};
+
+// Get single technician
+export const getSingleTechnician = async (
+  id: string,
+): Promise<PublicTechnician> => {
+  const response = await axiosInstance.get(`/technician/${id}`);
+
+  return response.data.data;
+};

@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Wrench } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff, Wrench, Loader2 } from "lucide-react";
+
 import { loginUser } from "@/services/auth.service";
 import { useAuth } from "../context/auth-context";
 
-
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
   const { setUser } = useAuth();
 
   const [formData, setFormData] = useState({
@@ -20,6 +22,21 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const redirectUrl = searchParams.get("redirect");
+
+  const getSafeRedirectUrl = () => {
+    if (
+      redirectUrl &&
+      redirectUrl.startsWith("/") &&
+      !redirectUrl.startsWith("//") &&
+      !redirectUrl.includes("\\")
+    ) {
+      return redirectUrl;
+    }
+
+    return null;
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -37,16 +54,21 @@ export default function LoginPage() {
         throw new Error("Unable to get user information.");
       }
 
-      // Save logged-in user in Auth Context
       setUser(user);
 
-      // Redirect based on user role
+      const safeRedirectUrl = getSafeRedirectUrl();
+
+      if (safeRedirectUrl) {
+        router.replace(safeRedirectUrl);
+        return;
+      }
+
       if (user.role === "ADMIN") {
-        router.push("/dashboard/admin");
+        router.replace("/dashboard/admin");
       } else if (user.role === "TECHNICIAN") {
-        router.push("/dashboard/technician");
+        router.replace("/dashboard/technician");
       } else {
-        router.push("/dashboard/customer");
+        router.replace("/dashboard/customer");
       }
     } catch (err: unknown) {
       if (typeof err === "object" && err !== null && "response" in err) {
@@ -80,6 +102,7 @@ export default function LoginPage() {
             <div className="rounded-lg bg-blue-600 p-2 text-white">
               <Wrench size={25} />
             </div>
+
             <span className="text-2xl font-bold text-gray-900">FixItNow</span>
           </Link>
         </div>
@@ -87,14 +110,20 @@ export default function LoginPage() {
         {/* Heading */}
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-gray-900">Welcome Back!</h1>
+
           <p className="mt-2 text-sm text-gray-500">
             Login to your FixItNow account
           </p>
+
+          {redirectUrl && (
+            <p className="mt-3 text-sm text-blue-600">
+              Login to continue your booking.
+            </p>
+          )}
         </div>
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Email */}
           <div>
             <label
               htmlFor="email"
@@ -109,14 +138,17 @@ export default function LoginPage() {
               placeholder="Enter your email"
               value={formData.email}
               onChange={(e) =>
-                setFormData({ ...formData, email: e.target.value })
+                setFormData({
+                  ...formData,
+                  email: e.target.value,
+                })
               }
               required
+              autoComplete="email"
               className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
           </div>
 
-          {/* Password */}
           <div>
             <label
               htmlFor="password"
@@ -132,9 +164,13 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 value={formData.password}
                 onChange={(e) =>
-                  setFormData({ ...formData, password: e.target.value })
+                  setFormData({
+                    ...formData,
+                    password: e.target.value,
+                  })
                 }
                 required
+                autoComplete="current-password"
                 className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-gray-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
               />
 
@@ -149,14 +185,12 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Error Message */}
           {error && (
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
               {error}
             </p>
           )}
 
-          {/* Login Button */}
           <button
             type="submit"
             disabled={loading}
@@ -185,5 +219,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-gray-50">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

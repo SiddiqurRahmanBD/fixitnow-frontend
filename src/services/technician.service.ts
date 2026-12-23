@@ -13,6 +13,8 @@ export interface TechnicianBooking {
   id: string;
   status: BookingStatus;
   createdAt: string;
+  bookingDate?: string;
+  timeSlot?: string;
   customer: {
     id: string;
     name: string;
@@ -25,7 +27,6 @@ export interface TechnicianBooking {
     description?: string;
   };
 }
-
 export const getMyBookings = async (): Promise<TechnicianBooking[]> => {
   const response = await axiosInstance.get("/technician/bookings");
 

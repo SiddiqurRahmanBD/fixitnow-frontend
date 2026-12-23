@@ -61,7 +61,7 @@ const menuItems = {
       icon: LayoutDashboard,
     },
     {
-      label: "My Bookings",
+      label: "Customer's Bookings",
       href: "/dashboard/technician/bookings",
       icon: CalendarDays,
     },
@@ -71,7 +71,7 @@ const menuItems = {
       icon: Wrench,
     },
     {
-      label: "My Reviews",
+      label: "Customer's Reviews",
       href: "/dashboard/technician/reviews",
       icon: Star,
     },

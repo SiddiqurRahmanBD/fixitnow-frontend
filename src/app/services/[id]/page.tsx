@@ -1,34 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Loader2,
   MapPin,
   Star,
   UserRound,
-  BriefcaseBusiness,
-  Clock,
   Wrench,
-  Loader2,
-  AlertCircle,
-  CalendarDays,
-  CheckCircle2,
-  ShieldCheck,
-  ArrowRight,
 } from "lucide-react";
-
 import { toast } from "sonner";
 
+import axiosInstance from "@/lib/axios";
 import {
   getSingleService,
   type Service,
   type ServiceAvailability,
 } from "@/services/service.service";
-
 import { createCustomerBooking } from "@/services/customer.service";
+import { useAuth } from "@/app/(auth)/context/auth-context";
+
+interface PendingBooking {
+  serviceId: string;
+  bookingDate: string;
+  availabilityId: string;
+}
+
+const PENDING_BOOKING_KEY = "pendingBooking";
 
 export default function ServiceDetailsPage() {
   const params = useParams();
@@ -36,126 +39,96 @@ export default function ServiceDetailsPage() {
 
   const serviceId = params.id as string;
 
-  const [service, setService] = useState<Service | null>(null);
+  const { user, loading: authLoading } = useAuth();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [service, setService] = useState<Service | null>(null);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [bookingLoading, setBookingLoading] = useState(false);
 
   const [bookingDate, setBookingDate] = useState("");
-
   const [selectedAvailability, setSelectedAvailability] =
     useState<ServiceAvailability | null>(null);
 
-  const [bookingLoading, setBookingLoading] = useState(false);
-
-  // Today's date
-  const todayString = useMemo(() => {
+  // Get today's date in local timezone
+  const getTodayDate = () => {
     const today = new Date();
-
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, "0");
     const day = String(today.getDate()).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
-  }, []);
+  };
 
-  // Fetch Service Details
-  useEffect(() => {
-    let isMounted = true;
+  // Fetch service details
+  const fetchService = useCallback(async () => {
+    try {
+      setPageLoading(true);
 
-    const fetchServiceDetails = async () => {
-      try {
-        setLoading(true);
-        setError("");
+      const response = await getSingleService(serviceId);
 
-        const data = await getSingleService(serviceId);
-
-        if (isMounted) {
-          setService(data);
-        }
-      } catch (err) {
-        console.error("Failed to load service:", err);
-
-        if (isMounted) {
-          setError("Unable to load service details. Please try again.");
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    if (serviceId) {
-      fetchServiceDetails();
+      setService(response);
+    } catch (error) {
+      console.error("Failed to fetch service:", error);
+      toast.error("Failed to load service details.");
+    } finally {
+      setPageLoading(false);
     }
-
-    return () => {
-      isMounted = false;
-    };
   }, [serviceId]);
 
-  const technician = service?.technicianProfile;
-  const technicianName = technician?.user?.name || "Technician";
+  useEffect(() => {
+    if (serviceId) {
+      fetchService();
+    }
+  }, [serviceId, fetchService]);
 
-  // Available slots
-  const availableSlots = useMemo(() => {
-    return (
-      technician?.availabilities?.filter(
-        (availability) => availability.isAvailable,
-      ) || []
-    );
-  }, [technician]);
+  // Restore previously selected date and time after login
+  useEffect(() => {
+    if (!service) return;
 
-  // Convert timestamp to local YYYY-MM-DD
-  const getLocalDate = (value: string) => {
-    const date = new Date(value);
+    const savedBooking = sessionStorage.getItem(PENDING_BOOKING_KEY);
 
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+    if (!savedBooking) return;
 
-    return `${year}-${month}-${day}`;
-  };
+    try {
+      const parsed: PendingBooking = JSON.parse(savedBooking);
 
-  // Check availability for selected date
-  const selectedDateSlots = useMemo(() => {
-    if (!bookingDate) return [];
+      // Make sure the saved booking belongs to this service
+      if (parsed.serviceId !== service.id) return;
 
-    return availableSlots.filter((slot) => {
-      const startDate = getLocalDate(slot.startTime);
-      const endDate = getLocalDate(slot.endTime);
+      setBookingDate(parsed.bookingDate);
 
-      return bookingDate >= startDate && bookingDate <= endDate;
-    });
-  }, [bookingDate, availableSlots]);
+      const availability = service.technicianProfile?.availabilities?.find(
+        (item) => item.id === parsed.availabilityId && item.isAvailable,
+      );
 
-  // Format date
-  const formatDate = (value: string) => {
-    return new Date(value).toLocaleDateString("en-BD", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
+      if (availability) {
+        setSelectedAvailability(availability);
+      } else {
+        setSelectedAvailability(null);
+        toast.warning(
+          "Your previously selected time slot is no longer available.",
+        );
+      }
+    } catch (error) {
+      console.error("Failed to restore booking:", error);
+      sessionStorage.removeItem(PENDING_BOOKING_KEY);
+    }
+  }, [service]);
 
-  // Format time
-  const formatTime = (value: string) => {
-    return new Date(value).toLocaleTimeString("en-BD", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  // Get available time slots
+  const availableSlots =
+    service?.technicianProfile?.availabilities?.filter(
+      (availability) => availability.isAvailable,
+    ) ?? [];
 
-  // Date change
-  const handleDateChange = (value: string) => {
-    setBookingDate(value);
-    setSelectedAvailability(null);
-  };
-
-  // Booking
+  // Handle booking
   const handleBooking = async () => {
     if (!service) return;
+
+    if (authLoading) {
+      toast.info("Checking your login status. Please wait...");
+      return;
+    }
 
     if (!bookingDate) {
       toast.error("Please select a booking date.");
@@ -164,6 +137,35 @@ export default function ServiceDetailsPage() {
 
     if (!selectedAvailability) {
       toast.error("Please select an available time slot.");
+      return;
+    }
+
+    // If user is not logged in, save booking information
+    // and redirect to login page
+    if (!user) {
+      const pendingBooking: PendingBooking = {
+        serviceId: service.id,
+        bookingDate,
+        availabilityId: selectedAvailability.id,
+      };
+
+      sessionStorage.setItem(
+        PENDING_BOOKING_KEY,
+        JSON.stringify(pendingBooking),
+      );
+
+      toast.info("Please login to continue your booking.");
+
+      router.push(
+        `/login?redirect=${encodeURIComponent(`/services/${service.id}`)}`,
+      );
+
+      return;
+    }
+
+    // Only CUSTOMER can book a service
+    if (user.role !== "CUSTOMER") {
+      toast.error("Only customers can book services.");
       return;
     }
 
@@ -176,6 +178,9 @@ export default function ServiceDetailsPage() {
         bookingDate,
         timeSlot: selectedAvailability.slot,
       });
+
+      // Clear pending booking after successful submission
+      sessionStorage.removeItem(PENDING_BOOKING_KEY);
 
       toast.success("Booking request submitted successfully!");
 
@@ -192,7 +197,7 @@ export default function ServiceDetailsPage() {
               };
             };
           }
-        ).response?.data?.message || "Failed to create booking.";
+        )?.response?.data?.message || "Failed to create booking.";
 
       toast.error(message);
     } finally {
@@ -200,39 +205,30 @@ export default function ServiceDetailsPage() {
     }
   };
 
-  // Loading
-  if (loading) {
+  // Loading state
+  if (pageLoading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="mx-auto h-10 w-10 animate-spin text-blue-600" />
-          <p className="mt-4 text-sm text-gray-500">
-            Loading service details...
-          </p>
-        </div>
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  // Error
-  if (error || !service) {
+  // Service not found
+  if (!service) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
-        <div className="rounded-full bg-red-50 p-5">
-          <AlertCircle className="h-10 w-10 text-red-500" />
-        </div>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+        <Wrench className="mb-4 h-12 w-12 text-muted-foreground" />
 
-        <h2 className="mt-5 text-2xl font-bold text-gray-900">
-          Service Not Found
-        </h2>
+        <h2 className="text-2xl font-bold">Service Not Found</h2>
 
-        <p className="mt-2 max-w-md text-sm text-gray-500">
-          {error || "This service may have been removed."}
+        <p className="mt-2 text-muted-foreground">
+          Sorry, this service could not be found.
         </p>
 
         <Link
           href="/services"
-          className="mt-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+          className="mt-6 rounded-lg bg-primary px-5 py-2.5 text-white transition hover:opacity-90"
         >
           Browse Services
         </Link>
@@ -240,451 +236,239 @@ export default function ServiceDetailsPage() {
     );
   }
 
+  const technician = service.technicianProfile;
+
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Back Button */}
         <Link
           href="/services"
-          className="mb-7 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-blue-600"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-primary"
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft className="h-4 w-4" />
           Back to Services
         </Link>
 
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
-          {/* LEFT CONTENT */}
-          <div className="space-y-7 lg:col-span-2">
-            {/* Service Overview */}
-            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-              <div className="bg-gradient-to-r from-blue-700 to-indigo-700 px-6 py-10 text-white sm:px-8">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <span className="rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
-                    {service.category?.name || "General Service"}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Left Section */}
+          <div className="space-y-8 lg:col-span-2">
+            {/* Service Information */}
+            <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                {service.category?.name && (
+                  <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                    {service.category.name}
                   </span>
+                )}
 
-                  <div className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold">
-                    <Star
-                      size={17}
-                      className="fill-yellow-400 text-yellow-400"
-                    />
+                <span className="inline-flex items-center gap-1 text-sm text-yellow-500">
+                  <Star className="h-4 w-4 fill-current" />
+                  {service.averageRating
+                    ? service.averageRating.toFixed(1)
+                    : "New"}
+                </span>
+              </div>
 
-                    {service.averageRating
-                      ? service.averageRating.toFixed(1)
-                      : "New"}
-                  </div>
-                </div>
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                {service.name}
+              </h1>
 
-                <h1 className="text-3xl font-extrabold sm:text-4xl">
-                  {service.name}
-                </h1>
+              <p className="mt-5 leading-7 text-muted-foreground">
+                {service.description}
+              </p>
 
-                <p className="mt-4 max-w-2xl leading-7 text-blue-100">
-                  {service.description}
+              <div className="mt-8 border-t pt-6">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Service Price
+                </p>
+
+                <p className="mt-1 text-3xl font-bold text-primary">
+                  ৳{service.price.toLocaleString("en-BD")}
                 </p>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2 sm:p-8">
-                {/* Category */}
-                <InfoItem
-                  icon={<BriefcaseBusiness size={21} />}
-                  label="Category"
-                  value={service.category?.name || "General"}
-                  color="blue"
-                />
+            {/* Technician Information */}
+            <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+              <h2 className="mb-6 text-xl font-bold">Technician Information</h2>
 
-                {/* Location */}
-                <InfoItem
-                  icon={<MapPin size={21} />}
-                  label="Location"
-                  value={technician?.location || "Not specified"}
-                  color="green"
-                />
-
-                {/* Experience */}
-                <InfoItem
-                  icon={<Clock size={21} />}
-                  label="Experience"
-                  value={
-                    technician?.experience
-                      ? `${technician.experience} years`
-                      : "Not specified"
-                  }
-                  color="purple"
-                />
-
-                {/* Technician */}
-                <InfoItem
-                  icon={<UserRound size={21} />}
-                  label="Service Provider"
-                  value={technicianName}
-                  color="orange"
-                />
-              </div>
-            </section>
-
-            {/* Technician Profile */}
-            <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                  <UserRound size={32} />
+              <div className="flex items-start gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                  <UserRound className="h-7 w-7 text-primary" />
                 </div>
 
                 <div>
-                  <p className="text-sm text-gray-500">
-                    Professional Technician
+                  <h3 className="text-lg font-semibold">
+                    {technician?.user?.name || "Professional Technician"}
+                  </h3>
+
+                  <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4" />
+                    {technician?.location || "Location not specified"}
                   </p>
 
-                  <h2 className="mt-1 text-xl font-bold text-gray-900">
-                    {technicianName}
-                  </h2>
-
-                  <div className="mt-1 flex items-center gap-1 text-xs font-medium text-green-600">
-                    <ShieldCheck size={14} />
-                    Verified profile information
-                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {technician?.experience || "Experience not specified"}{" "}
+                    experience
+                  </p>
                 </div>
               </div>
 
               {/* Skills */}
-              <div className="mt-8">
-                <h3 className="mb-4 flex items-center gap-2 font-bold text-gray-900">
-                  <Wrench size={18} className="text-blue-600" />
-                  Professional Skills
-                </h3>
+              {technician?.skills && technician.skills.length > 0 && (
+                <div className="mt-6 border-t pt-5">
+                  <h3 className="mb-3 font-semibold">Skills</h3>
 
-                <div className="flex flex-wrap gap-2">
-                  {technician?.skills?.length ? (
-                    technician.skills.map((skill, index) => (
+                  <div className="flex flex-wrap gap-2">
+                    {technician.skills.map((skill, index) => (
                       <span
                         key={`${skill}-${index}`}
-                        className="rounded-full border border-blue-100 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700"
+                        className="rounded-full bg-secondary px-3 py-1.5 text-sm"
                       >
                         {skill}
                       </span>
-                    ))
-                  ) : (
-                    <p className="text-sm text-gray-500">
-                      No skills added yet.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Experience */}
-              <div className="mt-7 rounded-xl bg-slate-50 p-5">
-                <div className="flex items-center gap-3">
-                  <BriefcaseBusiness className="text-blue-600" size={22} />
-
-                  <div>
-                    <p className="text-xs text-gray-500">Work Experience</p>
-
-                    <p className="font-bold text-gray-900">
-                      {technician?.experience
-                        ? `${technician.experience} years of experience`
-                        : "Experience not specified"}
-                    </p>
+                    ))}
                   </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Availability Information */}
-            <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="rounded-xl bg-green-50 p-3 text-green-600">
-                  <CalendarDays size={23} />
-                </div>
-
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">
-                    Technician Availability
-                  </h2>
-
-                  <p className="text-sm text-gray-500">
-                    Available working schedules
-                  </p>
-                </div>
-              </div>
-
-              {availableSlots.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {availableSlots.map((slot) => (
-                    <div
-                      key={slot.id}
-                      className="rounded-xl border border-gray-200 p-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-gray-900">
-                          {slot.slot}
-                        </span>
-
-                        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
-                          Available
-                        </span>
-                      </div>
-
-                      <div className="mt-3 space-y-2 text-sm text-gray-500">
-                        <p>
-                          <span className="font-medium text-gray-700">
-                            From:
-                          </span>{" "}
-                          {formatDate(slot.startTime)}
-                        </p>
-
-                        <p>
-                          <span className="font-medium text-gray-700">To:</span>{" "}
-                          {formatDate(slot.endTime)}
-                        </p>
-
-                        <p>
-                          <span className="font-medium text-gray-700">
-                            Time:
-                          </span>{" "}
-                          {formatTime(slot.startTime)} -{" "}
-                          {formatTime(slot.endTime)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-xl bg-orange-50 p-5 text-sm text-orange-700">
-                  This technician has not added any available schedules yet.
                 </div>
               )}
-            </section>
+            </div>
           </div>
 
-          {/* RIGHT SIDE - BOOKING */}
-          <aside className="lg:sticky lg:top-6">
-            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-lg">
-              {/* Price */}
-              <div className="bg-gradient-to-r from-blue-700 to-indigo-700 p-6 text-white">
-                <p className="text-sm font-medium text-blue-100">
-                  Service Price
-                </p>
+          {/* Right Section: Booking */}
+          <div>
+            <div className="sticky top-24 rounded-2xl border bg-card p-6 shadow-sm">
+              <h2 className="text-xl font-bold">Book This Service</h2>
 
-                <h2 className="mt-2 text-4xl font-extrabold">
-                  ৳{service.price.toLocaleString("en-BD")}
-                </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Select your preferred date and available time slot.
+              </p>
 
-                <p className="mt-2 text-xs text-blue-100">
-                  Professional service pricing
-                </p>
-              </div>
-
-              <div className="space-y-6 p-6">
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">
-                    Book This Service
-                  </h3>
-
-                  <p className="mt-1 text-sm text-gray-500">
-                    Select your preferred date and schedule.
-                  </p>
-                </div>
-
-                {/* Date */}
-                <div>
-                  <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <CalendarDays size={17} className="text-blue-600" />
-                    Booking Date
-                  </label>
-
-                  <input
-                    type="date"
-                    min={todayString}
-                    value={bookingDate}
-                    onChange={(event) => handleDateChange(event.target.value)}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                  />
-                </div>
-
-                {/* Slots */}
-                {bookingDate && (
-                  <div>
-                    <label className="mb-3 block text-sm font-semibold text-gray-700">
-                      Available Time Slots
-                    </label>
-
-                    {selectedDateSlots.length > 0 ? (
-                      <div className="space-y-3">
-                        {selectedDateSlots.map((slot) => {
-                          const isSelected =
-                            selectedAvailability?.id === slot.id;
-
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              onClick={() => setSelectedAvailability(slot)}
-                              className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition ${
-                                isSelected
-                                  ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100"
-                                  : "border-gray-200 hover:border-blue-400"
-                              }`}
-                            >
-                              <div>
-                                <p className="font-bold text-gray-900">
-                                  {slot.slot}
-                                </p>
-
-                                <p className="mt-1 text-xs text-gray-500">
-                                  {formatTime(slot.startTime)} -{" "}
-                                  {formatTime(slot.endTime)}
-                                </p>
-                              </div>
-
-                              {isSelected && (
-                                <CheckCircle2
-                                  size={21}
-                                  className="text-blue-600"
-                                />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="rounded-xl bg-orange-50 p-4 text-sm text-orange-700">
-                        No available schedules for this date. Please select
-                        another date.
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* No Availability */}
-                {availableSlots.length === 0 && (
-                  <div className="rounded-xl bg-red-50 p-4 text-sm text-red-600">
-                    This technician currently has no available schedules.
-                  </div>
-                )}
-
-                {/* Booking Summary */}
-                {bookingDate && selectedAvailability && (
-                  <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-                    <h4 className="mb-4 font-bold text-blue-900">
-                      Booking Summary
-                    </h4>
-
-                    <div className="space-y-3 text-sm text-blue-800">
-                      <div className="flex justify-between gap-3">
-                        <span>Service</span>
-
-                        <span className="text-right font-semibold">
-                          {service.name}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between gap-3">
-                        <span>Date</span>
-
-                        <span className="font-semibold">
-                          {new Date(
-                            `${bookingDate}T12:00:00`,
-                          ).toLocaleDateString("en-BD")}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between gap-3">
-                        <span>Schedule</span>
-
-                        <span className="font-semibold">
-                          {selectedAvailability.slot}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between gap-3">
-                        <span>Technician</span>
-
-                        <span className="text-right font-semibold">
-                          {technicianName}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between border-t border-blue-200 pt-3">
-                        <span className="font-bold">Total Price</span>
-
-                        <span className="text-lg font-extrabold">
-                          ৳{service.price.toLocaleString("en-BD")}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Booking Button */}
-                <button
-                  type="button"
-                  onClick={handleBooking}
-                  disabled={
-                    bookingLoading ||
-                    !bookingDate ||
-                    !selectedAvailability ||
-                    availableSlots.length === 0
-                  }
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-4 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+              {/* Booking Date */}
+              <div className="mt-6">
+                <label
+                  htmlFor="bookingDate"
+                  className="mb-2 flex items-center gap-2 text-sm font-semibold"
                 >
-                  {bookingLoading ? (
-                    <>
-                      <Loader2 size={19} className="animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      Confirm Booking
-                      <ArrowRight size={19} />
-                    </>
-                  )}
-                </button>
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  Select Date
+                </label>
 
-                <div className="flex items-center justify-center gap-2 text-center text-xs text-gray-500">
-                  <ShieldCheck size={15} className="text-green-600" />
-                  Secure booking request
-                </div>
-
-                <p className="text-center text-xs leading-5 text-gray-400">
-                  Your booking request will be submitted for technician
-                  approval.
-                </p>
+                <input
+                  id="bookingDate"
+                  type="date"
+                  min={getTodayDate()}
+                  value={bookingDate}
+                  onChange={(event) => setBookingDate(event.target.value)}
+                  className="w-full rounded-lg border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
               </div>
+
+              {/* Available Time Slots */}
+              <div className="mt-6">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                  <Clock className="h-4 w-4 text-primary" />
+                  Available Time Slots
+                </h3>
+
+                {availableSlots.length === 0 ? (
+                  <div className="rounded-lg bg-muted p-4 text-center text-sm text-muted-foreground">
+                    No available time slots at the moment.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {availableSlots.map((availability) => {
+                      const isSelected =
+                        selectedAvailability?.id === availability.id;
+
+                      return (
+                        <button
+                          key={availability.id}
+                          type="button"
+                          onClick={() => setSelectedAvailability(availability)}
+                          className={`rounded-lg border px-3 py-3 text-sm font-medium transition ${
+                            isSelected
+                              ? "border-primary bg-primary text-white"
+                              : "border-border bg-background hover:border-primary hover:bg-primary/5"
+                          }`}
+                        >
+                          {availability.slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Booking Summary */}
+              <div className="mt-6 rounded-xl bg-muted/60 p-4">
+                <h3 className="mb-4 font-semibold">Booking Summary</h3>
+
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Service</span>
+
+                    <span className="text-right font-medium">
+                      {service.name}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Date</span>
+
+                    <span className="font-medium">
+                      {bookingDate || "Not selected"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Time</span>
+
+                    <span className="font-medium">
+                      {selectedAvailability?.slot || "Not selected"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t pt-3">
+                    <span className="font-semibold">Total</span>
+
+                    <span className="text-lg font-bold text-primary">
+                      ৳{service.price.toLocaleString("en-BD")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Booking Button */}
+              <button
+                type="button"
+                onClick={handleBooking}
+                disabled={
+                  bookingLoading || authLoading || availableSlots.length === 0
+                }
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3.5 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {bookingLoading || authLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    {bookingLoading ? "Processing..." : "Checking Login..."}
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-5 w-5" />
+                    Book Now
+                  </>
+                )}
+              </button>
+
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                {user
+                  ? "Your booking request will be submitted securely."
+                  : "You need to login as a customer to book this service."}
+              </p>
             </div>
-          </aside>
+          </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// Reusable Information Item
-function InfoItem({
-  icon,
-  label,
-  value,
-  color,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  color: "blue" | "green" | "purple" | "orange";
-}) {
-  const colorClasses = {
-    blue: "bg-blue-50 text-blue-600",
-    green: "bg-green-50 text-green-600",
-    purple: "bg-purple-50 text-purple-600",
-    orange: "bg-orange-50 text-orange-600",
-  };
-
-  return (
-    <div className="flex items-center gap-4">
-      <div className={`rounded-xl p-3 ${colorClasses[color]}`}>{icon}</div>
-
-      <div>
-        <p className="text-xs text-gray-500">{label}</p>
-
-        <p className="mt-1 font-semibold text-gray-900">{value}</p>
       </div>
     </div>
   );

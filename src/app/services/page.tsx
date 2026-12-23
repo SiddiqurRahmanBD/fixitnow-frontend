@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -11,7 +12,9 @@ import {
   RefreshCw,
   X,
   UserRound,
+  ArrowUpDown,
 } from "lucide-react";
+
 import axiosInstance from "@/lib/axios";
 import {
   getAllServices,
@@ -32,12 +35,16 @@ export default function ServicesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [location, setLocation] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [rating, setRating] = useState("");
+
+  // Sorting state
+  const [sortBy, setSortBy] = useState("default");
 
   // Fetch Categories
   useEffect(() => {
@@ -115,10 +122,30 @@ export default function ServicesPage() {
     setMinPrice("");
     setMaxPrice("");
     setRating("");
+    setSortBy("default");
   };
 
-  const hasFilters =
-    searchTerm || categoryId || location || minPrice || maxPrice || rating;
+  // Check Active Filters
+  const hasFilters = Boolean(
+    searchTerm || categoryId || location || minPrice || maxPrice || rating,
+  );
+
+  // Sort Services
+  const sortedServices = [...services].sort((a, b) => {
+    switch (sortBy) {
+      case "price-low":
+        return a.price - b.price;
+
+      case "price-high":
+        return b.price - a.price;
+
+      case "rating":
+       return (b.averageRating ?? 0) - (a.averageRating ?? 0);
+
+      default:
+        return 0;
+    }
+  });
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -173,10 +200,11 @@ export default function ServicesPage() {
           </div>
         </div>
       </section>
+
       {/* Main Content */}
       <section className="mx-auto max-w-7xl px-4 py-10">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
-          {/* Filters */}
+          {/* Filters Sidebar */}
           <aside className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-1">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
@@ -237,7 +265,7 @@ export default function ServicesPage() {
             {/* Price Range */}
             <div className="mb-6">
               <label className="mb-2 block text-sm font-semibold text-gray-700">
-                Price Range ($)
+                Price Range (৳)
               </label>
 
               <div className="grid grid-cols-2 gap-2">
@@ -282,9 +310,10 @@ export default function ServicesPage() {
             </div>
           </aside>
 
-          {/* Services */}
+          {/* Services Section */}
           <div className="lg:col-span-3">
-            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            {/* Heading and Sorting */}
+            <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-2xl font-bold text-gray-900">
                   Available Services
@@ -295,13 +324,33 @@ export default function ServicesPage() {
                 </p>
               </div>
 
-              <button
-                onClick={resetFilters}
-                className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-100"
-              >
-                <RefreshCw size={15} />
-                Reset Filters
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Sorting */}
+                <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3">
+                  <ArrowUpDown size={16} className="text-gray-500" />
+
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="cursor-pointer bg-transparent py-2.5 text-sm text-gray-700 outline-none"
+                    aria-label="Sort services"
+                  >
+                    <option value="default">Default</option>
+                    <option value="price-low">Price: Low to High</option>
+                    <option value="price-high">Price: High to Low</option>
+                    <option value="rating">Highest Rated</option>
+                  </select>
+                </div>
+
+                {/* Reset */}
+                <button
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-100"
+                >
+                  <RefreshCw size={15} />
+                  Reset Filters
+                </button>
+              </div>
             </div>
 
             {/* Loading */}
@@ -314,7 +363,7 @@ export default function ServicesPage() {
                 </p>
               </div>
             ) : error ? (
-              /* Error */
+              /* Error State */
               <div className="rounded-xl border border-red-200 bg-white px-5 py-16 text-center">
                 <p className="font-medium text-red-600">{error}</p>
 
@@ -325,7 +374,7 @@ export default function ServicesPage() {
                   Reset Filters
                 </button>
               </div>
-            ) : services.length === 0 ? (
+            ) : sortedServices.length === 0 ? (
               /* Empty State */
               <div className="rounded-xl border border-gray-200 bg-white px-5 py-16 text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
@@ -349,17 +398,18 @@ export default function ServicesPage() {
               </div>
             ) : (
               <>
+                {/* Results Count */}
                 <p className="mb-4 text-sm text-gray-500">
                   Showing{" "}
                   <span className="font-semibold text-gray-900">
-                    {services.length}
+                    {sortedServices.length}
                   </span>{" "}
                   services
                 </p>
 
                 {/* Service Cards */}
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {services.map((service) => (
+                  {sortedServices.map((service) => (
                     <div
                       key={service.id}
                       className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
@@ -372,7 +422,7 @@ export default function ServicesPage() {
                           </span>
 
                           <p className="text-xl font-bold text-blue-600">
-                            ${service.price}
+                            ৳{service.price.toLocaleString("en-BD")}
                           </p>
                         </div>
 
@@ -381,6 +431,7 @@ export default function ServicesPage() {
                           {service.name}
                         </h3>
 
+                        {/* Description */}
                         <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-6 text-gray-500">
                           {service.description || "Professional home service."}
                         </p>
@@ -419,15 +470,15 @@ export default function ServicesPage() {
 
                             <p className="truncate text-xs text-gray-500">
                               {service.technicianProfile?.location ||
-                                service.technicianProfile?.user?.address ||
                                 "Location not provided"}
                             </p>
                           </div>
                         </div>
 
+                        {/* View Details */}
                         <Link
                           href={`/services/${service.id}`}
-                          className="block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
+                          className="mt-5 block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
                         >
                           View Details
                         </Link>

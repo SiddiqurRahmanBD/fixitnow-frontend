@@ -7,7 +7,8 @@ import {
   cancelCustomerBooking,
   type CustomerBooking,
   type CustomerBookingStatus,
-} from "@/services/customer.service";
+} from "@/services/booking.service";
+
 import {
   CalendarDays,
   Clock,
@@ -21,8 +22,11 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
+  RotateCcw,
 } from "lucide-react";
+
 import { toast } from "sonner";
+import axios from "axios";
 
 const statusStyles: Record<CustomerBookingStatus, string> = {
   REQUESTED: "bg-yellow-100 text-yellow-700",
@@ -45,11 +49,23 @@ const statusLabels: Record<CustomerBookingStatus, string> = {
 };
 
 const formatDate = (date: string) => {
-  return new Date(date).toLocaleDateString("en-US", {
+  return new Date(date).toLocaleDateString("en-BD", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+};
+
+const formatPrice = (price: number) => {
+  return new Intl.NumberFormat("en-BD").format(price);
+};
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    return error.response?.data?.message || fallback;
+  }
+
+  return fallback;
 };
 
 export default function CustomerBookingsPage() {
@@ -59,6 +75,7 @@ export default function CustomerBookingsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] =
     useState<CustomerBooking | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -71,10 +88,16 @@ export default function CustomerBookingsPage() {
         setRefreshing(true);
       }
 
+      setLoadError(null);
+
       const data = await getMyCustomerBookings();
+
       setBookings(data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to load bookings!");
+    } catch (error: unknown) {
+      const message = getErrorMessage(error, "Failed to load bookings!");
+
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -82,7 +105,7 @@ export default function CustomerBookingsPage() {
   }, []);
 
   useEffect(() => {
-    fetchBookings();
+    void fetchBookings();
   }, [fetchBookings]);
 
   const handleCancelBooking = async () => {
@@ -98,19 +121,19 @@ export default function CustomerBookingsPage() {
       setSelectedBooking(null);
 
       await fetchBookings(false);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to cancel booking!");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Failed to cancel booking!"));
     } finally {
       setCancellingId(null);
     }
   };
 
   const filteredBookings = bookings.filter((booking) => {
+    const search = searchTerm.toLowerCase();
+
     const matchesSearch =
-      booking.service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      booking.technician.user.name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      booking.service.name.toLowerCase().includes(search) ||
+      booking.technician.user.name.toLowerCase().includes(search);
 
     const matchesStatus =
       statusFilter === "ALL" || booking.status === statusFilter;
@@ -136,6 +159,33 @@ export default function CustomerBookingsPage() {
     return ["REQUESTED", "ACCEPTED", "PAID"].includes(status);
   };
 
+  const summaryCards = [
+    {
+      title: "Total Bookings",
+      value: totalBookings,
+      icon: ClipboardList,
+      color: "bg-blue-100 text-blue-600",
+    },
+    {
+      title: "Pending Requests",
+      value: pendingBookings,
+      icon: Clock,
+      color: "bg-yellow-100 text-yellow-600",
+    },
+    {
+      title: "Active Bookings",
+      value: activeBookings,
+      icon: AlertCircle,
+      color: "bg-indigo-100 text-indigo-600",
+    },
+    {
+      title: "Completed",
+      value: completedBookings,
+      icon: CheckCircle2,
+      color: "bg-green-100 text-green-600",
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl">
@@ -152,8 +202,8 @@ export default function CustomerBookingsPage() {
           </div>
 
           <button
-            onClick={() => fetchBookings(false)}
-            disabled={refreshing}
+            onClick={() => void fetchBookings(false)}
+            disabled={refreshing || loading}
             className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
           >
             <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
@@ -163,32 +213,7 @@ export default function CustomerBookingsPage() {
 
         {/* Summary Cards */}
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              title: "Total Bookings",
-              value: totalBookings,
-              icon: ClipboardList,
-              color: "bg-blue-100 text-blue-600",
-            },
-            {
-              title: "Pending Requests",
-              value: pendingBookings,
-              icon: Clock,
-              color: "bg-yellow-100 text-yellow-600",
-            },
-            {
-              title: "Active Bookings",
-              value: activeBookings,
-              icon: AlertCircle,
-              color: "bg-indigo-100 text-indigo-600",
-            },
-            {
-              title: "Completed",
-              value: completedBookings,
-              icon: CheckCircle2,
-              color: "bg-green-100 text-green-600",
-            },
-          ].map((item) => {
+          {summaryCards.map((item) => {
             const Icon = item.icon;
 
             return (
@@ -270,6 +295,25 @@ export default function CustomerBookingsPage() {
                 Loading your bookings...
               </p>
             </div>
+          ) : loadError ? (
+            /* Error State */
+            <div className="flex flex-col items-center justify-center px-4 py-20 text-center">
+              <AlertCircle size={40} className="text-red-500" />
+
+              <h3 className="mt-4 text-lg font-semibold text-gray-800">
+                Unable to load bookings
+              </h3>
+
+              <p className="mt-2 text-sm text-gray-500">{loadError}</p>
+
+              <button
+                onClick={() => void fetchBookings()}
+                className="mt-5 flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                <RotateCcw size={16} />
+                Try Again
+              </button>
+            </div>
           ) : filteredBookings.length === 0 ? (
             /* Empty State */
             <div className="flex flex-col items-center justify-center px-4 py-20 text-center">
@@ -317,7 +361,10 @@ export default function CustomerBookingsPage() {
 
                   <tbody className="divide-y divide-gray-100">
                     {filteredBookings.map((booking) => (
-                      <tr key={booking.id} className="hover:bg-gray-50">
+                      <tr
+                        key={booking.id}
+                        className="transition hover:bg-gray-50"
+                      >
                         <td className="px-6 py-4">
                           <p className="font-medium text-gray-900">
                             {booking.service.name}
@@ -348,7 +395,7 @@ export default function CustomerBookingsPage() {
                         </td>
 
                         <td className="px-6 py-4 text-sm font-semibold text-gray-900">
-                          ৳{booking.service.price}
+                          ৳{formatPrice(booking.service.price)}
                         </td>
 
                         <td className="px-6 py-4">
@@ -428,7 +475,7 @@ export default function CustomerBookingsPage() {
                       </p>
 
                       <p className="font-semibold text-gray-900">
-                        ৳{booking.service.price}
+                        ৳{formatPrice(booking.service.price)}
                       </p>
                     </div>
 
@@ -457,7 +504,7 @@ export default function CustomerBookingsPage() {
             </>
           )}
 
-          {!loading && filteredBookings.length > 0 && (
+          {!loading && !loadError && filteredBookings.length > 0 && (
             <div className="border-t border-gray-100 px-5 py-4 text-sm text-gray-500">
               Showing {filteredBookings.length} of {totalBookings} bookings
             </div>
@@ -467,7 +514,14 @@ export default function CustomerBookingsPage() {
 
       {/* Cancel Confirmation Modal */}
       {selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !cancellingId) {
+              setSelectedBooking(null);
+            }
+          }}
+        >
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
               <AlertCircle size={28} className="text-red-600" />
@@ -495,7 +549,7 @@ export default function CustomerBookingsPage() {
               </button>
 
               <button
-                onClick={handleCancelBooking}
+                onClick={() => void handleCancelBooking()}
                 disabled={cancellingId !== null}
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
               >

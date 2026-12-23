@@ -33,10 +33,22 @@ export interface CustomerBooking {
   };
 }
 
+export interface CreateBookingPayload {
+  technicianProfileId: string;
+  serviceId: string;
+  bookingDate: string;
+  timeSlot: string;
+}
+
+// Create customer booking
+export const createCustomerBooking = async (payload: CreateBookingPayload) => {
+  const response = await axiosInstance.post("/bookings", payload);
+  return response.data;
+};
+
 // Get all customer bookings
 export const getMyCustomerBookings = async (): Promise<CustomerBooking[]> => {
   const response = await axiosInstance.get("/bookings");
-
   return response.data.data;
 };
 
@@ -45,26 +57,12 @@ export const getCustomerBookingDetails = async (
   bookingId: string,
 ): Promise<CustomerBooking> => {
   const response = await axiosInstance.get(`/bookings/${bookingId}`);
-
   return response.data.data;
 };
 
-// Cancel a booking
+// Cancel customer booking
 export const cancelCustomerBooking = async (bookingId: string) => {
   const response = await axiosInstance.patch(`/bookings/${bookingId}/cancel`);
-
-  return response.data;
-};
-
-export interface CreateBookingPayload {
-  technicianProfileId: string;
-  serviceId: string;
-  bookingDate: string;
-  timeSlot: string;
-}
-
-export const createCustomerBooking = async (payload: CreateBookingPayload) => {
-  const response = await axiosInstance.post("/bookings", payload);
 
   return response.data;
 };

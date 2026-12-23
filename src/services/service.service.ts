@@ -16,20 +16,16 @@ export interface ServiceAvailability {
 
 export interface ServiceTechnician {
   id: string;
-  bio?: string | null;
   skills: string[];
   experience: string;
   pricing: number;
   location?: string | null;
 
   user: {
-    id: string;
     name: string;
-    email: string;
-    address?: string | null;
   };
 
-  availabilities?: ServiceAvailability[];
+  availabilities: ServiceAvailability[];
 }
 
 export interface Service {
@@ -39,11 +35,9 @@ export interface Service {
   price: number;
   categoryId: string;
   technicianProfileId: string;
-
   category: ServiceCategory;
   technicianProfile: ServiceTechnician;
-
-  averageRating: number;
+  averageRating?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -57,7 +51,6 @@ export interface ServiceFilters {
   rating?: number;
 }
 
-// Get All Services
 export const getAllServices = async (
   filters?: ServiceFilters,
 ): Promise<Service[]> => {
@@ -68,7 +61,6 @@ export const getAllServices = async (
   return response.data.data;
 };
 
-// Get Single Service
 export const getSingleService = async (id: string): Promise<Service> => {
   const response = await axiosInstance.get(`/services/${id}`);
 
